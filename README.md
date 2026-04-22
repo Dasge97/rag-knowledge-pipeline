@@ -1,50 +1,77 @@
-# Rules Extractor
+# RAG Knowledge Pipeline
 
-Pipeline modular para extraer reglas de negocio desde webs corporativas usando scraping + jobs en filesystem + ejecucion de OpenCode/Codex por CLI local.
+Pipeline autoalojado para extraer reglas de negocio desde webs corporativas y convertirlas en conocimiento estructurado listo para RAG.
 
-## Stack
+## What this product does
 
-- Node.js + TypeScript + Express
-- PostgreSQL
-- Playwright
-- Docker + docker-compose
-- Filesystem local para jobs
+- Rastrea una web corporativa (incluyendo contenido renderizado con JavaScript).
+- Limpia y divide el contenido en chunks útiles.
+- Crea jobs en filesystem por chunk.
+- Ejecuta extracción de reglas vía OpenCode CLI (sin APIs LLM externas).
+- Refina y valida reglas con esquema enriquecido v2.
+- Deduplica y persiste reglas en PostgreSQL.
+- Ofrece panel web para operación y monitorización.
 
-## Arquitectura
+## Core capabilities
 
-`API -> crawler -> cleaner -> chunker -> job builder -> worker -> output.json -> processor -> PostgreSQL`
+- **Extraction model v2**: reglas con `rule_type`, `scope`, `intent`, `context`, `reason`, `keywords`, `confidence`, `applicability`.
+- **Two-pass processing**: extractor + refiner semántico antes de persistir.
+- **Operational safety**: jobs en `pending/running/done/error`, reintentos y tolerancia a fallos.
+- **Production-ready API**: endpoints para crawl, worker, processor, run-all y estado.
+- **Secure operations**: sesión obligatoria para endpoints operativos, rate-limit y cabeceras seguras.
 
-## Estructura
+## High-level architecture
+
+`API -> crawler -> cleaner -> chunker -> job builder -> worker (OpenCode) -> processor/refiner -> PostgreSQL`
+
+## Rule schema (v2)
+
+```json
+{
+  "rule_type": "safety | operation | transport | recommendation | restriction",
+  "scope": "product | category | general",
+  "product_name": "string | null",
+  "category": "string | null",
+  "condition": "string",
+  "action": "string",
+  "intent": "string",
+  "context": "string",
+  "reason": "string",
+  "keywords": ["string"],
+  "full_text": "string",
+  "source_url": "string",
+  "schema_version": "2.0",
+  "confidence": 0.85,
+  "applicability": "string",
+  "evidence_text": "string"
+}
+```
+
+## Project structure
 
 ```txt
 src/
   api/
+  auth/
+  chunker/
+  cleaner/
   config/
   crawler/
-  cleaner/
-  chunker/
-  jobs/
-  workers/
-  processor/
   db/
+  jobs/
+  processor/
   services/
-  utils/
-  types/
-scripts/
-jobs/
-  pending/
-  running/
-  done/
-  error/
-prompts/
-docker/
+  web/
+  workers/
 db/migrations/
-openspec/changes/bootstrap-rules-extractor/
+jobs/
+prompts/
+tests/
 ```
 
-## Arranque rapido
+## Quick start
 
-1) Crear entorno:
+1. Setup environment
 
 ```bash
 cp .env.example .env
@@ -52,100 +79,63 @@ npm install
 npm run playwright:install
 ```
 
-2) Levantar postgres y aplicar migraciones:
+2. Start database and run migrations
 
 ```bash
 docker compose up -d postgres
 npm run migrate
 ```
 
-3) Arrancar API:
+3. Run API
 
 ```bash
 npm run start
 ```
 
-4) Abrir panel web:
+4. Open web panel
 
 `http://localhost:3000/login`
 
-## Endpoints
+## API endpoints
 
+- `GET /health`
 - `POST /crawl`
 - `GET /jobs`
 - `GET /jobs/:id`
 - `POST /workers/run-once`
 - `POST /processor/run-once`
+- `POST /pipeline/run-all`
+- `GET /pipeline/status`
 - `GET /rules`
-- `GET /health`
 
-## Panel web (Bootstrap)
+## Web panel
 
-- Login: `GET /login`
-- Dashboard: `GET /panel`
-- Logout: `POST /logout`
+The panel provides:
 
-Credenciales iniciales:
+- Crawl launch with depth/page controls.
+- Queue progress and processing status.
+- One-shot worker/processor actions.
+- Background `run-all` orchestration status.
+- Latest persisted enriched rules.
 
-- usuario: `admin`
-- contrasena: `admin1234`
+## Operational notes
 
-Desde el panel puedes:
+- `POST /crawl` creates jobs only; it does not process them automatically.
+- Use `POST /pipeline/run-all` to process all pending jobs asynchronously.
+- `GET /pipeline/status` reports live run-all progress.
+- `jobs/error` keeps failed jobs for audit and retry analysis.
 
-- iniciar crawl
-- ejecutar worker run-once
-- ejecutar processor run-once
-- monitorizar `pending/running/done/error`
-- ver reglas persistidas
+## Security notes
 
-## Seguridad operativa
+- Keep `.env` secrets out of version control.
+- Change bootstrap admin credentials immediately in production.
+- Keep OpenCode command and runtime aligned with installed CLI behavior.
 
-- Los endpoints operativos (`/crawl`, `/jobs`, `/jobs/:id`, `/workers/run-once`, `/processor/run-once`, `/pipeline/run-all`, `/rules`) requieren sesion autenticada.
-- `/health` queda publico para observabilidad.
-- Se aplican rate limits para login y acciones de escritura.
-- Se usan cabeceras de seguridad (`helmet`) y cookies de sesion `httpOnly` + `sameSite=strict`.
-- La credencial por defecto `admin/admin1234` es solo de bootstrap: cambiala tras el primer acceso.
+## Commands
 
-## Ejemplos curl
-
-```bash
-curl -X POST http://localhost:3000/crawl \
-  -H "Content-Type: application/json" \
-  -d '{"baseUrl":"https://example.com","maxDepth":2,"maxPages":15}'
-```
-
-```bash
-curl http://localhost:3000/jobs
-curl -X POST http://localhost:3000/workers/run-once
-curl -X POST http://localhost:3000/processor/run-once
-curl http://localhost:3000/rules
-```
-
-## Jobs por chunk
-
-Cada job se crea en `jobs/pending/<jobId>/` con:
-
-- `metadata.json`
-- `input.txt`
-- `prompt.txt`
-- `status.json`
-
-El worker mueve jobs entre `pending/running/done/error`.
-
-## OpenCode CLI
-
-La variable `OPENCODE_CMD` soporta placeholders:
-
-- `{{prompt}}`
-- `{{input}}`
-- `{{output}}`
-
-Ejemplo:
-
-```bash
-OPENCODE_CMD="opencode run --prompt-file {{prompt}} --input-file {{input}} --output-file {{output}}"
-```
-
-## Evolucion a RAG
-
-La tabla `business_rules` ya incluye columna `embedding` nullable para fase 2 (vectorizacion y busqueda semantica).
+- `npm run start` — start API
+- `npm run worker:loop` — continuous worker loop
+- `npm run worker:once` — process one pending job
+- `npm run processor:once` — process done jobs once
+- `npm run migrate` — run SQL migrations
+- `npm run test` — run tests

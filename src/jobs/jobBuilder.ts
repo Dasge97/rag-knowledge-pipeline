@@ -13,7 +13,9 @@ function renderPrompt(template: string, chunk: ContentChunk): string {
 export async function createJobsFromChunks(chunks: ContentChunk[]): Promise<string[]> {
   await ensureJobDirectories();
   const promptPath = path.resolve(process.cwd(), "prompts", "business-rules.prompt.txt");
+  const refinerPromptPath = path.resolve(process.cwd(), "prompts", "business-rules-refiner.prompt.txt");
   const promptTemplate = await fs.readFile(promptPath, "utf-8");
+  const refinerPromptTemplate = await fs.readFile(refinerPromptPath, "utf-8");
   const createdJobIds: string[] = [];
 
   for (const chunk of chunks) {
@@ -39,6 +41,7 @@ export async function createJobsFromChunks(chunks: ContentChunk[]): Promise<stri
     await writeJsonFile(path.join(folderPath, "metadata.json"), metadata);
     await fs.writeFile(path.join(folderPath, "input.txt"), chunk.content, "utf-8");
     await fs.writeFile(path.join(folderPath, "prompt.txt"), renderPrompt(promptTemplate, chunk), "utf-8");
+    await fs.writeFile(path.join(folderPath, "refiner_prompt.txt"), refinerPromptTemplate, "utf-8");
     await writeJsonFile(path.join(folderPath, "status.json"), status);
 
     createdJobIds.push(jobId);

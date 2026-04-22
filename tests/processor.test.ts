@@ -109,9 +109,9 @@ describe("result processor", () => {
       path.join(jobDir, "output.json"),
       JSON.stringify([
         {
-          condition: "Si hay impago",
+          condition: "Cuando existe impago",
           action: "suspender servicio",
-          full_text: "Si hay impago, suspender servicio"
+          full_text: "Cuando existe impago, se suspende el servicio"
         },
         {
           condition: "Si hay impago",

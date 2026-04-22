@@ -47,7 +47,20 @@ export interface JobStatus {
 }
 
 export interface ExtractedRule {
+  rule_type: "safety" | "operation" | "transport" | "recommendation" | "restriction";
+  scope: "product" | "category" | "general";
+  product_name: string | null;
+  category: string | null;
   condition: string;
   action: string;
+  intent: string;
+  context: string;
+  reason: string;
+  keywords: string[];
   full_text: string;
+  source_url: string;
+  schema_version: string;
+  confidence: number;
+  applicability: string;
+  evidence_text: string;
 }

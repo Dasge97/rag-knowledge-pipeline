@@ -1,0 +1,19 @@
+Refiner contract (segunda pasada):
+
+- Entrada: reglas candidatas extraidas y metadata de origen.
+- Objetivo: mejorar calidad semantica para uso directo en RAG.
+
+Transformaciones esperadas:
+1. Normalizar lenguaje a frases completas y claras.
+2. Forzar tipologia valida (`rule_type`) y alcance valido (`scope`).
+3. Completar `intent`, `context`, `reason` sin inventar hechos no soportados.
+4. Generar `keywords` limpias y relevantes para recuperacion.
+5. Eliminar reglas triviales, redundantes o no accionables.
+
+Condiciones por alcance:
+- `scope=product` => `product_name` obligatorio
+- `scope=category` => `category` obligatoria
+- `scope=general` => `product_name` y `category` en null
+
+Salida final esperada:
+- Reglas enriquecidas consistentes, accionables y orientadas a recuperacion semantica.

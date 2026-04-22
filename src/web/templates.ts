@@ -132,9 +132,13 @@ export function dashboardPage(username: string): string {
             <table class="table table-sm align-middle" id="rulesTable">
               <thead>
                 <tr>
+                  <th>Tipo</th>
+                  <th>Scope</th>
+                  <th>Producto/Categoria</th>
                   <th>URL</th>
                   <th>Condicion</th>
                   <th>Accion</th>
+                  <th>Conf.</th>
                   <th>Fecha</th>
                 </tr>
               </thead>
@@ -263,8 +267,22 @@ export function dashboardPage(username: string): string {
 
       function renderRules(rules) {
         const recent = rules.slice(0, 50);
+        const escapeHtml = (text) => String(text ?? '')
+          .replaceAll('&', '&amp;')
+          .replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;');
+
         rulesTableBody.innerHTML = recent.map((rule) => 
-          '<tr><td class="text-break">' + rule.source_url + '</td><td>' + rule.condition + '</td><td>' + rule.action + '</td><td>' + new Date(rule.created_at).toLocaleString() + '</td></tr>'
+          '<tr>' +
+            '<td><span class="badge text-bg-secondary">' + escapeHtml(rule.rule_type ?? '-') + '</span></td>' +
+            '<td>' + escapeHtml(rule.scope ?? '-') + '</td>' +
+            '<td class="text-break">' + escapeHtml(rule.product_name ?? rule.category ?? '-') + '</td>' +
+            '<td class="text-break">' + escapeHtml(rule.source_url ?? '-') + '</td>' +
+            '<td class="text-break">' + escapeHtml(rule.condition ?? '-') + '</td>' +
+            '<td class="text-break">' + escapeHtml(rule.action ?? '-') + '</td>' +
+            '<td>' + (typeof rule.confidence === 'number' ? rule.confidence.toFixed(2) : '-') + '</td>' +
+            '<td>' + (rule.created_at ? new Date(rule.created_at).toLocaleString() : '-') + '</td>' +
+          '</tr>'
         ).join('');
       }
 

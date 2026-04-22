@@ -1,0 +1,6 @@
+version: 1
+
+rules:
+  verify:
+    require_tests: true
+    fail_on_missing_tests: true

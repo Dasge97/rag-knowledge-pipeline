@@ -1,0 +1,43 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: rules_extractor
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      - postgres
+    ports:
+      - "3000:3000"
+    environment:
+      APP_PORT: 3000
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/rules_extractor
+      JOBS_BASE_PATH: /app/jobs
+      DEFAULT_MAX_DEPTH: 2
+      DEFAULT_MAX_PAGES: 25
+      CHUNK_SIZE: 2500
+      CHUNK_OVERLAP: 250
+      WORKER_POLL_INTERVAL_MS: 3000
+      WORKER_MAX_RETRIES: 2
+      WORKER_TIMEOUT_MS: 120000
+      OPENCODE_CMD: opencode run --format default --dangerously-skip-permissions --file {{input}} -- $(cat {{prompt}})
+      CRAWLER_NAV_TIMEOUT_MS: 25000
+      CRAWLER_WAIT_UNTIL: networkidle
+      SESSION_SECRET: change-me-in-production
+    volumes:
+      - ./jobs:/app/jobs
+      - ./prompts:/app/prompts
+
+volumes:
+  postgres_data:

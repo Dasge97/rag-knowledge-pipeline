@@ -1,0 +1,10 @@
+node_modules/
+coverage/
+dist/
+.env
+.atl/
+jobs/pending/*
+jobs/running/*
+jobs/done/*
+jobs/error/*
+!.gitkeep
